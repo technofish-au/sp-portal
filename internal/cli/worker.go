@@ -12,6 +12,7 @@ import (
 	"github.com/technofish-au/sp-portal/internal/jobs"
 	"github.com/technofish-au/sp-portal/internal/logging"
 	"github.com/technofish-au/sp-portal/internal/mailer"
+	"github.com/technofish-au/sp-portal/internal/releases"
 )
 
 // registerHandlers installs every built-in job kind. Waves adding domains
@@ -27,6 +28,9 @@ func registerHandlers(w *jobs.Worker, cfg config.Config, sqlDB *sql.DB, ml maile
 	bill := billingDeps(cfg, sqlDB, logger)
 	w.Register(billing.KindStripeEvent, bill.StripeEventHandler())
 	w.Register(billing.KindSuspendSweep, bill.SuspendSweepHandler())
+
+	rel := releasesDeps(cfg, sqlDB, logger)
+	w.Register(releases.KindBundleSweep, rel.BundleSweepHandler())
 }
 
 // runWorker: config → DB pool + schema check → worker loop until ctx
@@ -62,6 +66,9 @@ func runWorker(ctx context.Context, stderr io.Writer) int {
 	registerHandlers(w, cfg, sqlDB, ml, logger)
 	if err := billingDeps(cfg, sqlDB, logger).SeedSweep(ctx); err != nil {
 		logger.Warn("suspend-sweep seed failed", "error", err.Error())
+	}
+	if err := releasesDeps(cfg, sqlDB, logger).SeedBundleSweep(ctx); err != nil {
+		logger.Warn("bundle-sweep seed failed", "error", err.Error())
 	}
 	if err := w.Run(ctx); err != nil {
 		logger.Error("worker failed", "error", err.Error())

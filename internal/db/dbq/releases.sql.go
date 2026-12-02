@@ -11,6 +11,15 @@ import (
 	"time"
 )
 
+const deleteSupportBundle = `-- name: DeleteSupportBundle :exec
+DELETE FROM support_bundles WHERE id = ?
+`
+
+func (q *Queries) DeleteSupportBundle(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deleteSupportBundle, id)
+	return err
+}
+
 const getDownloadToken = `-- name: GetDownloadToken :one
 SELECT id, token_hash, org_id, kind, path, release_id, expires_at,
        used_at, created_by, created_at
@@ -168,18 +177,34 @@ func (q *Queries) GetReleaseByVersion(ctx context.Context, arg GetReleaseByVersi
 }
 
 const getSupportBundle = `-- name: GetSupportBundle :one
-SELECT id, org_id, instance_id, path, size_bytes, uploaded_by,
+SELECT id, org_id, instance_id, case_ref, name, path, size_bytes, uploaded_by,
        uploaded_at, expires_at, created_at
   FROM support_bundles WHERE id = ?
 `
 
-func (q *Queries) GetSupportBundle(ctx context.Context, id string) (SupportBundle, error) {
+type GetSupportBundleRow struct {
+	ID         string
+	OrgID      string
+	InstanceID sql.NullString
+	CaseRef    sql.NullString
+	Name       string
+	Path       string
+	SizeBytes  int64
+	UploadedBy sql.NullString
+	UploadedAt time.Time
+	ExpiresAt  *time.Time
+	CreatedAt  time.Time
+}
+
+func (q *Queries) GetSupportBundle(ctx context.Context, id string) (GetSupportBundleRow, error) {
 	row := q.db.QueryRowContext(ctx, getSupportBundle, id)
-	var i SupportBundle
+	var i GetSupportBundleRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrgID,
 		&i.InstanceID,
+		&i.CaseRef,
+		&i.Name,
 		&i.Path,
 		&i.SizeBytes,
 		&i.UploadedBy,
@@ -257,15 +282,17 @@ func (q *Queries) InsertReleaseDownloadToken(ctx context.Context, arg InsertRele
 }
 
 const insertSupportBundle = `-- name: InsertSupportBundle :exec
-INSERT INTO support_bundles (id, org_id, instance_id, path, size_bytes,
+INSERT INTO support_bundles (id, org_id, instance_id, case_ref, name, path, size_bytes,
                              uploaded_by, expires_at)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertSupportBundleParams struct {
 	ID         string
 	OrgID      string
 	InstanceID sql.NullString
+	CaseRef    sql.NullString
+	Name       string
 	Path       string
 	SizeBytes  int64
 	UploadedBy sql.NullString
@@ -277,12 +304,142 @@ func (q *Queries) InsertSupportBundle(ctx context.Context, arg InsertSupportBund
 		arg.ID,
 		arg.OrgID,
 		arg.InstanceID,
+		arg.CaseRef,
+		arg.Name,
 		arg.Path,
 		arg.SizeBytes,
 		arg.UploadedBy,
 		arg.ExpiresAt,
 	)
 	return err
+}
+
+const listExpiredSupportBundles = `-- name: ListExpiredSupportBundles :many
+SELECT id, org_id, instance_id, case_ref, name, path, size_bytes, uploaded_by,
+       uploaded_at, expires_at, created_at
+  FROM support_bundles
+ WHERE expires_at IS NOT NULL AND expires_at < ?
+ ORDER BY expires_at LIMIT ?
+`
+
+type ListExpiredSupportBundlesParams struct {
+	ExpiresAt *time.Time
+	Limit     int32
+}
+
+type ListExpiredSupportBundlesRow struct {
+	ID         string
+	OrgID      string
+	InstanceID sql.NullString
+	CaseRef    sql.NullString
+	Name       string
+	Path       string
+	SizeBytes  int64
+	UploadedBy sql.NullString
+	UploadedAt time.Time
+	ExpiresAt  *time.Time
+	CreatedAt  time.Time
+}
+
+// Retention sweep rows: expires_at in the past (received or abandoned
+// pending slots alike — a never-used slot should not linger).
+func (q *Queries) ListExpiredSupportBundles(ctx context.Context, arg ListExpiredSupportBundlesParams) ([]ListExpiredSupportBundlesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listExpiredSupportBundles, arg.ExpiresAt, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExpiredSupportBundlesRow{}
+	for rows.Next() {
+		var i ListExpiredSupportBundlesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgID,
+			&i.InstanceID,
+			&i.CaseRef,
+			&i.Name,
+			&i.Path,
+			&i.SizeBytes,
+			&i.UploadedBy,
+			&i.UploadedAt,
+			&i.ExpiresAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrgSupportBundles = `-- name: ListOrgSupportBundles :many
+SELECT id, org_id, instance_id, case_ref, name, path, size_bytes, uploaded_by,
+       uploaded_at, expires_at, created_at
+  FROM support_bundles
+ WHERE org_id = ? AND path <> ''
+ ORDER BY uploaded_at DESC, id DESC LIMIT ? OFFSET ?
+`
+
+type ListOrgSupportBundlesParams struct {
+	OrgID  string
+	Limit  int32
+	Offset int32
+}
+
+type ListOrgSupportBundlesRow struct {
+	ID         string
+	OrgID      string
+	InstanceID sql.NullString
+	CaseRef    sql.NullString
+	Name       string
+	Path       string
+	SizeBytes  int64
+	UploadedBy sql.NullString
+	UploadedAt time.Time
+	ExpiresAt  *time.Time
+	CreatedAt  time.Time
+}
+
+// The customer's own bundle view (R8-3): newest first.
+func (q *Queries) ListOrgSupportBundles(ctx context.Context, arg ListOrgSupportBundlesParams) ([]ListOrgSupportBundlesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOrgSupportBundles, arg.OrgID, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrgSupportBundlesRow{}
+	for rows.Next() {
+		var i ListOrgSupportBundlesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgID,
+			&i.InstanceID,
+			&i.CaseRef,
+			&i.Name,
+			&i.Path,
+			&i.SizeBytes,
+			&i.UploadedBy,
+			&i.UploadedAt,
+			&i.ExpiresAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listPublishedReleases = `-- name: ListPublishedReleases :many
@@ -413,8 +570,60 @@ func (q *Queries) ListReleases(ctx context.Context, arg ListReleasesParams) ([]R
 	return items, nil
 }
 
+const listSupportBundleDownloads = `-- name: ListSupportBundleDownloads :many
+SELECT a.id, a.action, a.actor_user_id, a.actor_email, a.created_at
+  FROM audit_log a
+ WHERE a.org_id = ? AND a.action = 'support_bundle.downloaded'
+   AND a.target_type = 'support_bundle' AND a.target_id = ?
+ ORDER BY a.created_at DESC
+`
+
+type ListSupportBundleDownloadsParams struct {
+	OrgID    sql.NullString
+	TargetID string
+}
+
+type ListSupportBundleDownloadsRow struct {
+	ID          string
+	Action      string
+	ActorUserID sql.NullString
+	ActorEmail  string
+	CreatedAt   time.Time
+}
+
+// Staff-download audit rows for one bundle — the customer-visible
+// "support opened your bundle" marker (R8-3).
+func (q *Queries) ListSupportBundleDownloads(ctx context.Context, arg ListSupportBundleDownloadsParams) ([]ListSupportBundleDownloadsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSupportBundleDownloads, arg.OrgID, arg.TargetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSupportBundleDownloadsRow{}
+	for rows.Next() {
+		var i ListSupportBundleDownloadsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Action,
+			&i.ActorUserID,
+			&i.ActorEmail,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSupportBundles = `-- name: ListSupportBundles :many
-SELECT id, org_id, instance_id, path, size_bytes, uploaded_by,
+SELECT id, org_id, instance_id, case_ref, name, path, size_bytes, uploaded_by,
        uploaded_at, expires_at, created_at
   FROM support_bundles
  WHERE (? = '' OR org_id = ?)
@@ -428,8 +637,23 @@ type ListSupportBundlesParams struct {
 	Offset  int32
 }
 
-// Staff support-bundle list (” org disables the filter).
-func (q *Queries) ListSupportBundles(ctx context.Context, arg ListSupportBundlesParams) ([]SupportBundle, error) {
+type ListSupportBundlesRow struct {
+	ID         string
+	OrgID      string
+	InstanceID sql.NullString
+	CaseRef    sql.NullString
+	Name       string
+	Path       string
+	SizeBytes  int64
+	UploadedBy sql.NullString
+	UploadedAt time.Time
+	ExpiresAt  *time.Time
+	CreatedAt  time.Time
+}
+
+// Staff support-bundle list (” org disables the filter); pending slots
+// (path = ”) are included so staff can see abandoned uploads.
+func (q *Queries) ListSupportBundles(ctx context.Context, arg ListSupportBundlesParams) ([]ListSupportBundlesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listSupportBundles,
 		arg.Column1,
 		arg.OrgID,
@@ -440,13 +664,15 @@ func (q *Queries) ListSupportBundles(ctx context.Context, arg ListSupportBundles
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SupportBundle{}
+	items := []ListSupportBundlesRow{}
 	for rows.Next() {
-		var i SupportBundle
+		var i ListSupportBundlesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.OrgID,
 			&i.InstanceID,
+			&i.CaseRef,
+			&i.Name,
 			&i.Path,
 			&i.SizeBytes,
 			&i.UploadedBy,
@@ -533,6 +759,31 @@ type UpdateReleaseMetaParams struct {
 // Staff metadata edit: security flag and the upgrade floor.
 func (q *Queries) UpdateReleaseMeta(ctx context.Context, arg UpdateReleaseMetaParams) error {
 	_, err := q.db.ExecContext(ctx, updateReleaseMeta, arg.Security, arg.MinUpgradeFrom, arg.ID)
+	return err
+}
+
+const updateSupportBundleReceived = `-- name: UpdateSupportBundleReceived :exec
+UPDATE support_bundles
+   SET path = ?, size_bytes = ?, uploaded_at = ?
+ WHERE id = ? AND path = ''
+`
+
+type UpdateSupportBundleReceivedParams struct {
+	Path       string
+	SizeBytes  int64
+	UploadedAt time.Time
+	ID         string
+}
+
+// The one-time PUT landed: record the artifact path/size and stamp the
+// receipt. Only a still-pending slot (path = ”) is writable.
+func (q *Queries) UpdateSupportBundleReceived(ctx context.Context, arg UpdateSupportBundleReceivedParams) error {
+	_, err := q.db.ExecContext(ctx, updateSupportBundleReceived,
+		arg.Path,
+		arg.SizeBytes,
+		arg.UploadedAt,
+		arg.ID,
+	)
 	return err
 }
 

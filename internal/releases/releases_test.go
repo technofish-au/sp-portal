@@ -43,6 +43,10 @@ import (
 
 const testDownloadSecret = "test-download-secret-0123456789ab"
 
+// testPublicBase prefixes minted URLs in tests; the handler mounts
+// without the production /v1 prefix, so tests strip base+"/v1".
+const testPublicBase = "http://portal.test"
+
 func testHandler(t *testing.T) (http.Handler, *sql.DB, *accounts.Service, string) {
 	t.Helper()
 	db := testutil.MariaDB(t)
@@ -59,6 +63,7 @@ func testHandler(t *testing.T) (http.Handler, *sql.DB, *accounts.Service, string
 	}
 	h := releases.Routes(db, nil, acct, releases.Options{
 		StorageRoot:    root,
+		PublicBaseURL:  testPublicBase,
 		DownloadSecret: []byte(testDownloadSecret),
 		BundleSigner:   issuer,
 	})
@@ -573,6 +578,8 @@ func TestAptLicenceGating(t *testing.T) {
 
 // --- support bundles --------------------------------------------------------
 
+// TestSupportBundleUpload exercises the slot flow: a signed POST mints a
+// pending bundle + one-time PUT target; the (unsigned) PUT fills it.
 func TestSupportBundleUpload(t *testing.T) {
 	h, db, _, root := testHandler(t)
 	orgID := insertOrg(t, db)
@@ -580,31 +587,69 @@ func TestSupportBundleUpload(t *testing.T) {
 	instID, priv := insertInstance(t, db, orgID, licID)
 
 	body := []byte("fake-gzip-support-bundle")
-	rec := signedReq(t, h, priv, instID, "POST", "/support-bundles", body, "application/gzip")
+	slotBody := []byte(fmt.Sprintf(`{"name":"sp-support-2026.tar.gz","size":%d,"case_ref":"case-7"}`, len(body)))
+	rec := signedReq(t, h, priv, instID, "POST", "/support-bundles", slotBody, "application/json")
 	if rec.Code != http.StatusCreated {
-		t.Fatalf("upload = %d: %s", rec.Code, rec.Body.String())
+		t.Fatalf("slot = %d: %s", rec.Code, rec.Body.String())
 	}
 	var resp map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
 	id, _ := resp["id"].(string)
+	uploadURL, _ := resp["upload_url"].(string)
+	slotPath := strings.TrimPrefix(uploadURL, testPublicBase+"/v1")
+	if slotPath == "" || slotPath == uploadURL {
+		t.Fatalf("upload_url %q not under %s/v1", uploadURL, testPublicBase)
+	}
+	// The row is pending until the PUT lands.
+	var pendingPath string
+	if err := db.QueryRow(`SELECT path FROM support_bundles WHERE id=?`, id).Scan(&pendingPath); err != nil {
+		t.Fatalf("slot row: %v", err)
+	}
+	if pendingPath != "" {
+		t.Fatalf("fresh slot path = %q, want pending", pendingPath)
+	}
+
+	// The PUT is the credential itself — no signature.
+	rec = doReq(t, h, "PUT", slotPath, bytes.NewReader(body), "application/gzip", nil)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("PUT = %d: %s", rec.Code, rec.Body.String())
+	}
 	data, err := os.ReadFile(filepath.Join(root, storage.SupportBundles, orgID, id+".tar.gz"))
 	if err != nil || !bytes.Equal(data, body) {
 		t.Fatalf("bundle on disk: %v %q", err, data)
 	}
-	var path string
-	if err := db.QueryRow(`SELECT path FROM support_bundles WHERE id=?`, id).Scan(&path); err != nil {
+	var path, caseRef string
+	var size int64
+	if err := db.QueryRow(`SELECT path, size_bytes, case_ref FROM support_bundles WHERE id=?`, id).
+		Scan(&path, &size, &caseRef); err != nil {
 		t.Fatalf("bundle row: %v", err)
 	}
-	// Unsupported media type: 415.
-	rec = signedReq(t, h, priv, instID, "POST", "/support-bundles", body, "text/plain")
-	if rec.Code != http.StatusUnsupportedMediaType {
-		t.Fatalf("text/plain = %d, want 415", rec.Code)
+	if path == "" || size != int64(len(body)) || caseRef != "case-7" {
+		t.Fatalf("row = path %q size %d case %q", path, size, caseRef)
 	}
-	// Unauthenticated: 401.
-	if rec := doReq(t, h, "POST", "/support-bundles", bytes.NewReader(body),
-		"application/gzip", nil); rec.Code != http.StatusUnauthorized {
+
+	// One-time: a second PUT to the same slot is a 404.
+	rec = doReq(t, h, "PUT", slotPath, bytes.NewReader(body), "application/gzip", nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("replay PUT = %d, want 404", rec.Code)
+	}
+	// Unknown slot: 404.
+	rec = doReq(t, h, "PUT", "/bundle-uploads/does-not-exist", bytes.NewReader(body),
+		"application/gzip", nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown slot = %d, want 404", rec.Code)
+	}
+	// Bad slot requests: missing/oversized size → 400/413.
+	rec = signedReq(t, h, priv, instID, "POST", "/support-bundles",
+		[]byte(`{"name":"x"}`), "application/json")
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("no size = %d, want 400", rec.Code)
+	}
+	// Unauthenticated slot mint: 401.
+	if rec := doReq(t, h, "POST", "/support-bundles", bytes.NewReader(slotBody),
+		"application/json", nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthed = %d, want 401", rec.Code)
 	}
 }

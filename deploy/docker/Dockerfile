@@ -46,6 +46,9 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     && go build -trimpath \
         -ldflags "-s -w -X ${pkg}.Version=${SP_PORTAL_VERSION} -X ${pkg}.Commit=${SP_PORTAL_COMMIT} -X ${pkg}.Date=${SP_PORTAL_BUILD_DATE}" \
         -o /out/sp-portal ./cmd/sp-portal \
+    && go build -trimpath \
+        -ldflags "-s -w -X ${pkg}.Version=${SP_PORTAL_VERSION} -X ${pkg}.Commit=${SP_PORTAL_COMMIT} -X ${pkg}.Date=${SP_PORTAL_BUILD_DATE}" \
+        -o /out/sp-support-inspect ./cmd/sp-support-inspect \
     && /out/sp-portal version
 
 # ---------------------------------------------------------------------------
@@ -72,6 +75,7 @@ RUN groupadd --system --gid 10001 portal \
     && install -d -o portal -g portal -m 0750 /var/lib/sp-portal
 
 COPY --from=build /out/sp-portal /usr/bin/sp-portal
+COPY --from=build /out/sp-support-inspect /usr/bin/sp-support-inspect
 
 # MariaDB transport is the unix socket by default (db_host switches to TCP).
 # The socket is mounted from the MariaDB container/host at /run/mysqld.

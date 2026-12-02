@@ -175,6 +175,8 @@ type SupportBundle struct {
 	UploadedAt time.Time
 	ExpiresAt  *time.Time
 	CreatedAt  time.Time
+	CaseRef    sql.NullString
+	Name       string
 }
 
 type TelemetryDaily struct {

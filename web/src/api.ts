@@ -45,6 +45,15 @@ export function apiDelete<T>(path: string): Promise<T> {
   return api<T>(path, { method: 'DELETE' });
 }
 
+/** apiUpload streams a raw file body (support-bundle drop) — not JSON. */
+export function apiUpload<T>(path: string, file: File): Promise<T> {
+  return api<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
+  });
+}
+
 export interface PublicUser {
   id: string;
   email: string;

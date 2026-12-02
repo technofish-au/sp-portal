@@ -11,6 +11,7 @@ import (
 	"github.com/technofish-au/sp-portal/internal/jobs"
 	"github.com/technofish-au/sp-portal/internal/licensing"
 	"github.com/technofish-au/sp-portal/internal/mailer"
+	"github.com/technofish-au/sp-portal/internal/releases"
 	"github.com/technofish-au/sp-portal/internal/secrets"
 )
 
@@ -122,5 +123,15 @@ func billingDeps(cfg config.Config, sqlDB *sql.DB, logger *slog.Logger) billing.
 		AutomaticTax:  cfg.StripeAutomaticTax,
 		PastDueGrace:  cfg.PastDueGrace,
 		SweepInterval: cfg.SuspendSweepInterval,
+	}
+}
+
+// releasesDeps builds the releases domain deps for the job worker — the
+// bundle sweep only needs storage + the DB, not the HTTP service.
+func releasesDeps(cfg config.Config, sqlDB *sql.DB, logger *slog.Logger) releases.Deps {
+	return releases.Deps{
+		DB: sqlDB, Queue: jobs.NewQueue(sqlDB), Log: logger,
+		StorageRoot:   cfg.StorageDir,
+		SweepInterval: cfg.BundleSweepInterval,
 	}
 }

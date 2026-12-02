@@ -106,6 +106,10 @@ type Config struct {
 	PastDueGrace         time.Duration `koanf:"past_due_grace"`
 	SuspendSweepInterval time.Duration `koanf:"suspend_sweep_interval"`
 
+	// Support bundles: the retention sweep deletes expired uploads and
+	// abandoned slots every bundle_sweep_interval.
+	BundleSweepInterval time.Duration `koanf:"bundle_sweep_interval"`
+
 	// Outbound mail. smtp_host empty disables SMTP and logs messages
 	// instead (dev default); point it at Mailpit in dev compose.
 	SMTPHost         string `koanf:"smtp_host"`
@@ -188,6 +192,7 @@ func defaults() map[string]any {
 		"trial_max_machines":          25,
 		"past_due_grace":              "336h",
 		"suspend_sweep_interval":      "1h",
+		"bundle_sweep_interval":       "6h",
 		"smtp_host":                   "",
 		"smtp_port":                   25,
 		"smtp_user":                   "",
@@ -368,6 +373,9 @@ func (c Config) Validate() error {
 	}
 	if c.SuspendSweepInterval <= 0 {
 		add("suspend_sweep_interval must be positive")
+	}
+	if c.BundleSweepInterval <= 0 {
+		add("bundle_sweep_interval must be positive")
 	}
 	if c.SMTPPort < 1 || c.SMTPPort > 65535 {
 		add("smtp_port must be between 1 and 65535")

@@ -47,7 +47,8 @@ type Options struct {
 	RateLimitPerMin int
 	// SupportBundleMaxBytes caps support-bundle uploads (default 64MiB).
 	SupportBundleMaxBytes int64
-	// SupportBundleTTL is the retention stamped on uploads (default 90d).
+	// SupportBundleTTL is the retention stamped on uploads and enforced
+	// by the bundle sweep (default 30d).
 	SupportBundleTTL time.Duration
 	// Now is the clock (tests).
 	Now func() time.Time
@@ -57,7 +58,7 @@ type Options struct {
 const (
 	defaultDownloadTTL       = 15 * time.Minute
 	defaultBundleMaxBytes    = 64 << 20
-	defaultSupportBundleTTL  = 90 * 24 * time.Hour
+	defaultSupportBundleTTL  = 30 * 24 * time.Hour
 	tokenKindRelease         = "release"
 	tokenKindApt             = "apt"
 	downloadTokenHashPurpose = "SP-DL-V1" // purpose line of the signed string (docs/fakeportal.md)
@@ -130,14 +131,22 @@ func Mount(r chi.Router, db *sql.DB, logger *slog.Logger, acct *accounts.Service
 		r.Use(accounts.RequireAuth)
 		r.Get("/releases", svc.listPublished)
 		r.Post("/releases/{releaseID}/download-url", svc.mintForUser)
+		// Air-gapped bundle drop + the org's bundle list with staff-
+		// download visibility (R8-3).
+		r.Post("/support-bundles/upload", svc.uploadCustomerBundle)
+		r.Get("/support-bundles", svc.listOrgSupportBundles)
 	})
 
 	// Appliance-facing endpoints (SP-Ed25519, same scheme as licensing).
 	r.Group(func(r chi.Router) {
 		r.Use(svc.authn.Middleware)
 		r.Post("/releases/download-urls", svc.mintDownloadURL)
-		r.Post("/support-bundles", svc.uploadSupportBundle)
+		r.Post("/support-bundles", svc.requestBundleUpload)
 	})
+
+	// One-time upload slot: the URL is the credential, so no signature —
+	// the slot is pending, org-scoped and expires.
+	r.Put("/bundle-uploads/{bundleID}", svc.receiveBundleUpload)
 
 	// Signed-URL download: the t= token is the credential, so no session
 	// or instance auth — the URL is the capability.
@@ -193,10 +202,7 @@ func newService(db *sql.DB, logger *slog.Logger, opts Options) *service {
 		authn: instauth.New(db, instauth.Options{
 			MaxSkew:         opts.MaxSkew,
 			RateLimitPerMin: opts.RateLimitPerMin,
-			// Support-bundle uploads sign the whole body, so the auth
-			// middleware's buffer must cover the upload cap.
-			MaxBody: max(opts.SupportBundleMaxBytes, 1<<20),
-			Now:     opts.Now,
+			Now:             opts.Now,
 		}),
 		opts:   opts,
 		signer: signer,

@@ -51,9 +51,10 @@ test: ## Run Go tests (integration tests use a throwaway mariadb container)
 
 build: web-build go-build ## Build the web UI, then the Go binary
 
-go-build: ## Build bin/sp-portal
+go-build: ## Build bin/sp-portal + bin/sp-support-inspect
 	@./scripts/ensure-web-dist.sh
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/sp-portal ./cmd/sp-portal
+	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/sp-support-inspect ./cmd/sp-support-inspect
 
 web-build: ## Build the web UI into internal/webui/dist
 	cd web && npm run build

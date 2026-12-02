@@ -88,9 +88,45 @@ SELECT l.id, l.org_id, l.subscription_id, l.licence_key, l.kind, l.plan,
  WHERE i.id = ?;
 
 -- name: InsertSupportBundle :exec
-INSERT INTO support_bundles (id, org_id, instance_id, path, size_bytes,
+INSERT INTO support_bundles (id, org_id, instance_id, case_ref, name, path, size_bytes,
                              uploaded_by, expires_at)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: UpdateSupportBundleReceived :exec
+-- The one-time PUT landed: record the artifact path/size and stamp the
+-- receipt. Only a still-pending slot (path = '') is writable.
+UPDATE support_bundles
+   SET path = ?, size_bytes = ?, uploaded_at = ?
+ WHERE id = ? AND path = '';
+
+-- name: ListExpiredSupportBundles :many
+-- Retention sweep rows: expires_at in the past (received or abandoned
+-- pending slots alike — a never-used slot should not linger).
+SELECT id, org_id, instance_id, case_ref, name, path, size_bytes, uploaded_by,
+       uploaded_at, expires_at, created_at
+  FROM support_bundles
+ WHERE expires_at IS NOT NULL AND expires_at < ?
+ ORDER BY expires_at LIMIT ?;
+
+-- name: DeleteSupportBundle :exec
+DELETE FROM support_bundles WHERE id = ?;
+
+-- name: ListOrgSupportBundles :many
+-- The customer's own bundle view (R8-3): newest first.
+SELECT id, org_id, instance_id, case_ref, name, path, size_bytes, uploaded_by,
+       uploaded_at, expires_at, created_at
+  FROM support_bundles
+ WHERE org_id = ? AND path <> ''
+ ORDER BY uploaded_at DESC, id DESC LIMIT ? OFFSET ?;
+
+-- name: ListSupportBundleDownloads :many
+-- Staff-download audit rows for one bundle — the customer-visible
+-- "support opened your bundle" marker (R8-3).
+SELECT a.id, a.action, a.actor_user_id, a.actor_email, a.created_at
+  FROM audit_log a
+ WHERE a.org_id = ? AND a.action = 'support_bundle.downloaded'
+   AND a.target_type = 'support_bundle' AND a.target_id = ?
+ ORDER BY a.created_at DESC;
 
 -- Customer catalogue + staff support-bundle hooks (R5-5).
 
@@ -104,14 +140,15 @@ SELECT id, version, component, channel, notes, artifact_path, sha256,
  ORDER BY published_at DESC, id DESC;
 
 -- name: ListSupportBundles :many
--- Staff support-bundle list ('' org disables the filter).
-SELECT id, org_id, instance_id, path, size_bytes, uploaded_by,
+-- Staff support-bundle list ('' org disables the filter); pending slots
+-- (path = '') are included so staff can see abandoned uploads.
+SELECT id, org_id, instance_id, case_ref, name, path, size_bytes, uploaded_by,
        uploaded_at, expires_at, created_at
   FROM support_bundles
  WHERE (? = '' OR org_id = ?)
  ORDER BY uploaded_at DESC, id DESC LIMIT ? OFFSET ?;
 
 -- name: GetSupportBundle :one
-SELECT id, org_id, instance_id, path, size_bytes, uploaded_by,
+SELECT id, org_id, instance_id, case_ref, name, path, size_bytes, uploaded_by,
        uploaded_at, expires_at, created_at
   FROM support_bundles WHERE id = ?;
