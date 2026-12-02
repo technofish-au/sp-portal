@@ -43,10 +43,6 @@ import (
 
 const testDownloadSecret = "test-download-secret-0123456789ab"
 
-// testPublicBase prefixes minted URLs in tests; the handler mounts
-// without the production /v1 prefix, so tests strip base+"/v1".
-const testPublicBase = "http://portal.test"
-
 func testHandler(t *testing.T) (http.Handler, *sql.DB, *accounts.Service, string) {
 	t.Helper()
 	db := testutil.MariaDB(t)
@@ -63,7 +59,6 @@ func testHandler(t *testing.T) (http.Handler, *sql.DB, *accounts.Service, string
 	}
 	h := releases.Routes(db, nil, acct, releases.Options{
 		StorageRoot:    root,
-		PublicBaseURL:  testPublicBase,
 		DownloadSecret: []byte(testDownloadSecret),
 		BundleSigner:   issuer,
 	})
@@ -598,9 +593,11 @@ func TestSupportBundleUpload(t *testing.T) {
 	}
 	id, _ := resp["id"].(string)
 	uploadURL, _ := resp["upload_url"].(string)
-	slotPath := strings.TrimPrefix(uploadURL, testPublicBase+"/v1")
+	// Path-relative minting (no PublicBaseURL in the test handler):
+	// strip the production /v1 prefix the test mount doesn't carry.
+	slotPath := strings.TrimPrefix(uploadURL, "/v1")
 	if slotPath == "" || slotPath == uploadURL {
-		t.Fatalf("upload_url %q not under %s/v1", uploadURL, testPublicBase)
+		t.Fatalf("upload_url %q not under /v1", uploadURL)
 	}
 	// The row is pending until the PUT lands.
 	var pendingPath string
