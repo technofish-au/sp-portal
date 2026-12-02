@@ -80,5 +80,11 @@ image: ## Build the sp-portal container image
 		--build-arg SP_PORTAL_BUILD_DATE=$(SP_PORTAL_BUILD_DATE) \
 		-t sp-portal:$(SP_PORTAL_VERSION) -t sp-portal:dev .
 
+notices: ## Generate THIRD-PARTY-NOTICES (go-licenses + license-checker) into dist/notices/
+	GO_PKGS="./cmd/sp-portal ./cmd/sp-support-inspect" \
+		GO_IGNORE="github.com/technofish-au/sp-portal" \
+		NPM_DIR="web" \
+		bash scripts/make-notices.sh
+
 clean: ## Remove build outputs
 	rm -rf bin internal/webui/dist

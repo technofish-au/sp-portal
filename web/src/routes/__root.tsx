@@ -52,6 +52,15 @@ function RootLayout() {
             )}
           </Group>
           <Group gap="sm" wrap="nowrap">
+            <Button
+              component={Link}
+              to="/source-offer"
+              variant="subtle"
+              size="compact-sm"
+              color="gray"
+            >
+              Open source
+            </Button>
             {signedIn ? (
               <>
                 <Text size="sm" c="dimmed" visibleFrom="sm">

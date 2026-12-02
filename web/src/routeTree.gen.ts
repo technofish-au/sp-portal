@@ -15,6 +15,7 @@ import { Route as DownloadsRouteImport } from './routes/downloads'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SourceOfferRouteImport } from './routes/source-offer'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
@@ -56,6 +57,11 @@ const NotificationsRoute = NotificationsRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SourceOfferRoute = SourceOfferRouteImport.update({
+  id: '/source-offer',
+  path: '/source-offer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SupportRoute = SupportRouteImport.update({
@@ -126,6 +132,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
   '/signup': typeof SignupRoute
+  '/source-offer': typeof SourceOfferRoute
   '/support': typeof SupportRoute
   '/team': typeof TeamRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -146,6 +153,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
   '/signup': typeof SignupRoute
+  '/source-offer': typeof SourceOfferRoute
   '/support': typeof SupportRoute
   '/team': typeof TeamRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -167,6 +175,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
   '/signup': typeof SignupRoute
+  '/source-offer': typeof SourceOfferRoute
   '/support': typeof SupportRoute
   '/team': typeof TeamRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -189,6 +198,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/notifications'
     | '/signup'
+    | '/source-offer'
     | '/support'
     | '/team'
     | '/verify-email'
@@ -209,6 +219,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/notifications'
     | '/signup'
+    | '/source-offer'
     | '/support'
     | '/team'
     | '/verify-email'
@@ -229,6 +240,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/notifications'
     | '/signup'
+    | '/source-offer'
     | '/support'
     | '/team'
     | '/verify-email'
@@ -250,6 +262,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   NotificationsRoute: typeof NotificationsRoute
   SignupRoute: typeof SignupRoute
+  SourceOfferRoute: typeof SourceOfferRoute
   SupportRoute: typeof SupportRoute
   TeamRoute: typeof TeamRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
@@ -306,6 +319,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/source-offer': {
+      id: '/source-offer'
+      path: '/source-offer'
+      fullPath: '/source-offer'
+      preLoaderRoute: typeof SourceOfferRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/support': {
@@ -402,6 +422,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   NotificationsRoute: NotificationsRoute,
   SignupRoute: SignupRoute,
+  SourceOfferRoute: SourceOfferRoute,
   SupportRoute: SupportRoute,
   TeamRoute: TeamRoute,
   VerifyEmailRoute: VerifyEmailRoute,
