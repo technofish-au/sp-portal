@@ -122,6 +122,21 @@ type Organisation struct {
 	TaxID            string
 }
 
+type PendingAction struct {
+	ID             string
+	Kind           string
+	TargetID       string
+	OrgID          string
+	Detail         string
+	RequestedBy    string
+	RequestedEmail string
+	ApprovedBy     sql.NullString
+	ApprovedEmail  sql.NullString
+	Status         string
+	CreatedAt      time.Time
+	ResolvedAt     *time.Time
+}
+
 type Release struct {
 	ID             string
 	Version        string

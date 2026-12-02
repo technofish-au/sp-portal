@@ -19,6 +19,7 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminApprovalsRouteImport } from './routes/admin/approvals'
 import { Route as AdminAuditRouteImport } from './routes/admin/audit'
 import { Route as AdminReleasesRouteImport } from './routes/admin/releases'
 import { Route as InstancesIndexRouteImport } from './routes/instances/index'
@@ -77,6 +78,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/admin/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminApprovalsRoute = AdminApprovalsRouteImport.update({
+  id: '/admin/approvals',
+  path: '/admin/approvals',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminAuditRoute = AdminAuditRouteImport.update({
   id: '/admin/audit',
   path: '/admin/audit',
@@ -123,6 +129,7 @@ export interface FileRoutesByFullPath {
   '/support': typeof SupportRoute
   '/team': typeof TeamRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/releases': typeof AdminReleasesRoute
   '/instances/$instanceId': typeof InstancesInstanceIdRoute
@@ -142,6 +149,7 @@ export interface FileRoutesByTo {
   '/support': typeof SupportRoute
   '/team': typeof TeamRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/releases': typeof AdminReleasesRoute
   '/instances/$instanceId': typeof InstancesInstanceIdRoute
@@ -162,6 +170,7 @@ export interface FileRoutesById {
   '/support': typeof SupportRoute
   '/team': typeof TeamRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/releases': typeof AdminReleasesRoute
   '/instances/$instanceId': typeof InstancesInstanceIdRoute
@@ -183,6 +192,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/team'
     | '/verify-email'
+    | '/admin/approvals'
     | '/admin/audit'
     | '/admin/releases'
     | '/instances/$instanceId'
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/team'
     | '/verify-email'
+    | '/admin/approvals'
     | '/admin/audit'
     | '/admin/releases'
     | '/instances/$instanceId'
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/team'
     | '/verify-email'
+    | '/admin/approvals'
     | '/admin/audit'
     | '/admin/releases'
     | '/instances/$instanceId'
@@ -241,6 +253,7 @@ export interface RootRouteChildren {
   SupportRoute: typeof SupportRoute
   TeamRoute: typeof TeamRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  AdminApprovalsRoute: typeof AdminApprovalsRoute
   AdminAuditRoute: typeof AdminAuditRoute
   AdminReleasesRoute: typeof AdminReleasesRoute
   InstancesInstanceIdRoute: typeof InstancesInstanceIdRoute
@@ -323,6 +336,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/approvals': {
+      id: '/admin/approvals'
+      path: '/admin/approvals'
+      fullPath: '/admin/approvals'
+      preLoaderRoute: typeof AdminApprovalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/audit': {
       id: '/admin/audit'
       path: '/admin/audit'
@@ -385,6 +405,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportRoute: SupportRoute,
   TeamRoute: TeamRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  AdminApprovalsRoute: AdminApprovalsRoute,
   AdminAuditRoute: AdminAuditRoute,
   AdminReleasesRoute: AdminReleasesRoute,
   InstancesInstanceIdRoute: InstancesInstanceIdRoute,

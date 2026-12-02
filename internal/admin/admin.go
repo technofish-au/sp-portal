@@ -67,6 +67,10 @@ func Mount(r chi.Router, db *sql.DB, acct *accounts.Service) {
 		r.Post("/admin/licences/{licenceID}/reissue", s.reissueLicence)
 		r.Get("/admin/estate", s.estate)
 		r.Get("/admin/audit-log", s.auditLog)
+		// R9-1: staged destructive actions needing a second staff member.
+		r.Get("/admin/pending-actions", s.listPendingActions)
+		r.Post("/admin/pending-actions/{actionID}/approve", s.approvePendingAction)
+		r.Post("/admin/pending-actions/{actionID}/reject", s.rejectPendingAction)
 	})
 }
 
@@ -384,7 +388,10 @@ func (s *service) getLicenceParam(w http.ResponseWriter, r *http.Request) (dbq.L
 }
 
 // revokeLicence handles POST /v1/admin/licences/{id}/revoke (idempotent —
-// the first revoke time stands).
+// the first revoke time stands). A revocation whose blast radius would
+// push more than maxRevokeSharePct of the fleet into restricted mode is
+// staged as a pending_action instead — a second staff member must
+// approve it (R9-1 mass-revocation safety).
 func (s *service) revokeLicence(w http.ResponseWriter, r *http.Request) {
 	lic, ok := s.getLicenceParam(w, r)
 	if !ok {
@@ -392,6 +399,15 @@ func (s *service) revokeLicence(w http.ResponseWriter, r *http.Request) {
 	}
 	if lic.RevokedAt != nil {
 		writeJSON(w, http.StatusOK, licenceView(lic, 0, time.Now().UTC()))
+		return
+	}
+	risk, err := s.assessRevocation(r, lic.ID)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "internal", "risk assessment failed")
+		return
+	}
+	if exceedsRevocationCap(risk) {
+		s.stageRevocation(w, r, lic, risk)
 		return
 	}
 	if err := s.q.RevokeLicence(r.Context(), lic.ID); err != nil {
