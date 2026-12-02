@@ -255,6 +255,34 @@ func TestSupportBundleStaffHooks(t *testing.T) {
 		t.Fatalf("audit action = %q err=%v", action, err)
 	}
 
+	// The customer sees the bundle + the staff download on their own list.
+	member := memberCookie(t, db, acct, orgID, "member")
+	rec = get("/support-bundles?org_id="+orgID, member)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("customer list = %d: %s", rec.Code, rec.Body)
+	}
+	var custOut struct {
+		Bundles []struct {
+			ID             string `json:"id"`
+			StaffDownloads []struct {
+				Actor string `json:"actor"`
+			} `json:"staff_downloads"`
+		} `json:"bundles"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &custOut); err != nil {
+		t.Fatal(err)
+	}
+	if len(custOut.Bundles) != 1 || len(custOut.Bundles[0].StaffDownloads) != 1 {
+		t.Fatalf("customer bundles = %+v", custOut.Bundles)
+	}
+
+	// A different org's member cannot see it.
+	other := insertOrg(t, db)
+	stranger := memberCookie(t, db, acct, other, "member")
+	if rec := get("/support-bundles?org_id="+orgID, stranger); rec.Code != http.StatusForbidden {
+		t.Fatalf("stranger list = %d, want 403", rec.Code)
+	}
+
 	// Non-staff and anonymous access are denied.
 	if rec := get("/admin/support-bundles", nonStaff); rec.Code != http.StatusForbidden {
 		t.Fatalf("non-staff list = %d, want 403", rec.Code)

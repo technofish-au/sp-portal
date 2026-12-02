@@ -369,9 +369,21 @@ func (s *service) downloadSupportBundle(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, http.StatusInternalServerError, "internal", "bundle stat failed")
 		return
 	}
-	s.logAudit(r, ActionSupportDownloaded, "support_bundle", b.ID, map[string]any{
-		"org_id": b.OrgID, "size_bytes": b.SizeBytes,
-	})
+	// The audit carries the bundle's org_id so the customer's bundle list
+	// can surface the access back to them (R8-3).
+	entry := audit.Entry{
+		OrgID: b.OrgID, Action: ActionSupportDownloaded,
+		TargetType: "support_bundle", TargetID: b.ID, IP: clientIP(r),
+		Detail: map[string]any{"size_bytes": b.SizeBytes},
+	}
+	if sess, ok := accounts.SessionFrom(r.Context()); ok {
+		entry.ActorUserID = sess.User.ID
+		entry.ActorEmail = sess.User.Email
+	}
+	if err := audit.Write(r.Context(), s.q, entry); err != nil && s.log != nil {
+		s.log.Warn("audit write failed",
+			slog.String("action", ActionSupportDownloaded), slog.String("error", err.Error()))
+	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition",
 		fmt.Sprintf("attachment; filename=%q", filepath.Base(b.Path)))
