@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 const ADMIN_NAV = [
   { to: '/admin', label: 'Search + estate' },
   { to: '/admin/releases', label: 'Release catalogue' },
+  { to: '/admin/approvals', label: 'Approvals' },
   { to: '/admin/audit', label: 'Audit log' },
 ] as const;
 

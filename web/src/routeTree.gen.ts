@@ -15,10 +15,12 @@ import { Route as DownloadsRouteImport } from './routes/downloads'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SourceOfferRouteImport } from './routes/source-offer'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminApprovalsRouteImport } from './routes/admin/approvals'
 import { Route as AdminAuditRouteImport } from './routes/admin/audit'
 import { Route as AdminReleasesRouteImport } from './routes/admin/releases'
 import { Route as InstancesIndexRouteImport } from './routes/instances/index'
@@ -57,6 +59,11 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SourceOfferRoute = SourceOfferRouteImport.update({
+  id: '/source-offer',
+  path: '/source-offer',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SupportRoute = SupportRouteImport.update({
   id: '/support',
   path: '/support',
@@ -75,6 +82,11 @@ const VerifyEmailRoute = VerifyEmailRouteImport.update({
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/admin/',
   path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminApprovalsRoute = AdminApprovalsRouteImport.update({
+  id: '/admin/approvals',
+  path: '/admin/approvals',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAuditRoute = AdminAuditRouteImport.update({
@@ -120,9 +132,11 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
   '/signup': typeof SignupRoute
+  '/source-offer': typeof SourceOfferRoute
   '/support': typeof SupportRoute
   '/team': typeof TeamRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/releases': typeof AdminReleasesRoute
   '/instances/$instanceId': typeof InstancesInstanceIdRoute
@@ -139,9 +153,11 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
   '/signup': typeof SignupRoute
+  '/source-offer': typeof SourceOfferRoute
   '/support': typeof SupportRoute
   '/team': typeof TeamRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/releases': typeof AdminReleasesRoute
   '/instances/$instanceId': typeof InstancesInstanceIdRoute
@@ -159,9 +175,11 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
   '/signup': typeof SignupRoute
+  '/source-offer': typeof SourceOfferRoute
   '/support': typeof SupportRoute
   '/team': typeof TeamRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/releases': typeof AdminReleasesRoute
   '/instances/$instanceId': typeof InstancesInstanceIdRoute
@@ -180,9 +198,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/notifications'
     | '/signup'
+    | '/source-offer'
     | '/support'
     | '/team'
     | '/verify-email'
+    | '/admin/approvals'
     | '/admin/audit'
     | '/admin/releases'
     | '/instances/$instanceId'
@@ -199,9 +219,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/notifications'
     | '/signup'
+    | '/source-offer'
     | '/support'
     | '/team'
     | '/verify-email'
+    | '/admin/approvals'
     | '/admin/audit'
     | '/admin/releases'
     | '/instances/$instanceId'
@@ -218,9 +240,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/notifications'
     | '/signup'
+    | '/source-offer'
     | '/support'
     | '/team'
     | '/verify-email'
+    | '/admin/approvals'
     | '/admin/audit'
     | '/admin/releases'
     | '/instances/$instanceId'
@@ -238,9 +262,11 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   NotificationsRoute: typeof NotificationsRoute
   SignupRoute: typeof SignupRoute
+  SourceOfferRoute: typeof SourceOfferRoute
   SupportRoute: typeof SupportRoute
   TeamRoute: typeof TeamRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  AdminApprovalsRoute: typeof AdminApprovalsRoute
   AdminAuditRoute: typeof AdminAuditRoute
   AdminReleasesRoute: typeof AdminReleasesRoute
   InstancesInstanceIdRoute: typeof InstancesInstanceIdRoute
@@ -295,6 +321,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/source-offer': {
+      id: '/source-offer'
+      path: '/source-offer'
+      fullPath: '/source-offer'
+      preLoaderRoute: typeof SourceOfferRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/support': {
       id: '/support'
       path: '/support'
@@ -321,6 +354,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/approvals': {
+      id: '/admin/approvals'
+      path: '/admin/approvals'
+      fullPath: '/admin/approvals'
+      preLoaderRoute: typeof AdminApprovalsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/audit': {
@@ -382,9 +422,11 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   NotificationsRoute: NotificationsRoute,
   SignupRoute: SignupRoute,
+  SourceOfferRoute: SourceOfferRoute,
   SupportRoute: SupportRoute,
   TeamRoute: TeamRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  AdminApprovalsRoute: AdminApprovalsRoute,
   AdminAuditRoute: AdminAuditRoute,
   AdminReleasesRoute: AdminReleasesRoute,
   InstancesInstanceIdRoute: InstancesInstanceIdRoute,
